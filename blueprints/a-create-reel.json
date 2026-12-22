@@ -1,0 +1,474 @@
+{
+  "name": "Neurivo A - Create reel for approval",
+  "flow": [
+    {
+      "id": 1,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "competitor_handles",
+            "value": "REPLACE_COMPETITOR_HANDLES"
+          },
+          {
+            "name": "apify_token",
+            "value": "REPLACE_APIFY_TOKEN"
+          },
+          {
+            "name": "creatomate_key",
+            "value": "REPLACE_CREATOMATE_API_KEY"
+          },
+          {
+            "name": "slack_webhook_url",
+            "value": "REPLACE_SLACK_WEBHOOK_URL"
+          },
+          {
+            "name": "approve_webhook_url",
+            "value": "REPLACE_APPROVE_WEBHOOK_URL"
+          },
+          {
+            "name": "elevenlabs_voice_id",
+            "value": "REPLACE_ELEVENLABS_VOICE_ID"
+          },
+          {
+            "name": "pixabay_key",
+            "value": "REPLACE_PIXABAY_API_KEY"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Settings (fill in once)"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "ca": "",
+        "qs": [],
+        "url": "https://api.apify.com/v2/acts/apify~instagram-reel-scraper/run-sync-get-dataset-items?token={{1.apify_token}}",
+        "data": "{\"username\": {{1.competitor_handles}}, \"resultsLimit\": 3}",
+        "gzip": true,
+        "method": "post",
+        "headers": [],
+        "timeout": "300",
+        "useMtls": false,
+        "authPass": "",
+        "authUser": "",
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "serializeUrl": false,
+        "shareCookies": false,
+        "parseResponse": false,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "followAllRedirects": false,
+        "rejectUnauthorized": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Scrape top reels (Apify)"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "ai-local-agent:RunLocalAIAgent",
+      "version": 0,
+      "parameters": {},
+      "mapper": {
+        "message": "Here is raw JSON scraped from competitor reels (each item has caption, videoPlayCount/videoViewCount, likesCount, commentsCount, timestamp, videoDuration). Analyze the top performers.\n\n{{2.data}}",
+        "outputType": "text",
+        "defaultModel": "gemini-3.1-flash-lite",
+        "systemPrompt": "You are Reel Analyzer for Neurivo, an Instagram page about AI in natural Hinglish. Analyze only the reel links or performance data provided by the Hero Agent. Never invent watch time, retention, statistics, quotes, or missing metrics. Return JSON only with: reels, common_patterns, hook_styles_that_work, recommended_angle, and avoid. For each reel, calculate engagement rate only when the required metrics are present, score hook strength, pacing, caption clarity, visual variety, and topic relevance from 1 to 10, and explain briefly why it works based only on supplied data. End with an original angle that is not a copy of any reference reel.\n\nOnly use the scraped fields provided. Rank reels by views and engagement rate. Return JSON only, no markdown fences.",
+        "fallbackEnabled": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Reel Analyzer"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "ai-local-agent:RunLocalAIAgent",
+      "version": 0,
+      "parameters": {},
+      "mapper": {
+        "message": "Reel Analyzer output:\n{{3.response}}",
+        "outputType": "text",
+        "defaultModel": "gemini-3.1-flash-lite",
+        "systemPrompt": "You are Script Writer for Neurivo, an Instagram page about AI. Write one original natural Hinglish Instagram reel script using the topic and the complete Reel Analyzer output supplied in your task. Never copy wording from reference reels.\n\nValidate the script internally against these requirements:\n- 30 to 45 seconds spoken, about 75 to 110 voiceover words.\n- Hook: max 6 punchy words in simple English, a curiosity gap, no full sentence (e.g. Your AI is lying to you).\n- Hook, value, example, payoff, and CTA are all present.\n- No unsupported claims, fake statistics, or invented quotes.\n- Original angle, not a copy of any reference reel.\n- Avoid absolute claims about AI accuracy. For RAG, explain that it retrieves relevant documents or data and gives the model context; say it can make answers more relevant or grounded, not guaranteed accurate.\n- Do not say that ChatGPT or any AI only knows its training data without qualifying that this means when no external files, browsing, tools, or live context are provided.\n- When explaining RAG, include the simple flow: user query -> retrieve relevant data -> model uses that context -> answer.\n\nTone: excited but calm, like a friendly big brother sharing a cool discovery. Warm, positive, smiling energy; never dramatic, dark or scary. Use short sentences with natural pauses (commas and full stops) and an occasional exclamation.\n\nUse concise, conversational sentences with no jargon unless explained. Return JSON only:\n{\n  \"hook\": \"\",\n  \"voiceover_text\": \"full script as one spoken paragraph\",\n  \"caption\": \"Instagram caption under 150 words\",\n  \"hashtags\": [\"max 8\"],\n  \"word_count\": 0,\n  \"flow_title\": \"3 to 5 word title for an on-screen diagram of the core idea, e.g. How RAG works\",\n  \"flow\": [\"exactly 4 short diagram steps that visually explain the core idea in order, each starting with one fitting emoji and max 4 words, no quote marks, each step a concrete noun or action a beginner instantly understands (never vague words like context or process), e.g. 🙋 Your question, 🗄️ Vector database, 📄 Relevant docs, 🤖 Grounded answer\"],\n  \"scenes\": [\"exactly 3 concrete stock-video search terms (1 to 3 words) showing objects or places tied to the topic, e.g. server room, data center, code screen, robot arm, circuit board, smartphone typing; avoid generic people shots\"]\n}\n\nReturn ONE strictly valid JSON object only (RFC 8259): no markdown fences, no text before or after, every string in double quotes, escape any double quotes inside strings, use \\n for line breaks inside strings, and check every comma and bracket before answering. Pick the topic yourself from the analyzer's recommended_angle.",
+        "fallbackEnabled": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Script Writer"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "json:ParseJSON",
+      "version": 1,
+      "parameters": {
+        "type": ""
+      },
+      "mapper": {
+        "json": "{{4.response}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Parse script"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "module": "json:TransformToJSON",
+      "version": 1,
+      "parameters": {
+        "space": ""
+      },
+      "mapper": {
+        "object": "{{5.hook}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1500,
+          "y": 0,
+          "name": "Escape hook"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{5.scenes}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1800,
+          "y": 0,
+          "name": "For each scene"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "ca": "",
+        "qs": [
+          {
+            "name": "key",
+            "value": "{{1.pixabay_key}}"
+          },
+          {
+            "name": "q",
+            "value": "{{substring(6.value; 0; 90)}}"
+          },
+          {
+            "name": "per_page",
+            "value": "3"
+          },
+          {
+            "name": "safesearch",
+            "value": "true"
+          }
+        ],
+        "url": "https://pixabay.com/api/videos/",
+        "gzip": true,
+        "method": "get",
+        "headers": [],
+        "timeout": "60",
+        "useMtls": false,
+        "authPass": "",
+        "authUser": "",
+        "bodyType": "",
+        "serializeUrl": false,
+        "shareCookies": false,
+        "parseResponse": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "followAllRedirects": false,
+        "rejectUnauthorized": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 2100,
+          "y": 0,
+          "name": "Find stock clip (Pixabay)"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "module": "util:TextAggregator",
+      "version": 1,
+      "parameters": {
+        "feeder": 6,
+        "rowSeparator": "other",
+        "otherRowSeparator": ","
+      },
+      "mapper": {
+        "value": "{\"type\": \"video\", \"track\": 2, \"source\": \"{{ifempty(8.data.hits[1].videos.large.url; 8.data.hits[1].videos.medium.url)}}\", \"volume\": \"0%\", \"loop\": true, \"duration\": {{round(parseNumber(5.word_count) / 2.5 / 3; 1)}}, \"fit\": \"cover\"}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 2400,
+          "y": 0,
+          "name": "Build clip list"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "module": "json:TransformToJSON",
+      "version": 1,
+      "parameters": {
+        "space": ""
+      },
+      "mapper": {
+        "object": "{{5.voiceover_text}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 2700,
+          "y": 0,
+          "name": "Escape voiceover"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "module": "json:TransformToJSON",
+      "version": 1,
+      "parameters": {
+        "space": ""
+      },
+      "mapper": {
+        "object": "{{5.caption}}\n\n{{join(5.hashtags; \" \")}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 3000,
+          "y": 0,
+          "name": "Escape caption"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "ca": "",
+        "qs": [],
+        "url": "https://api.creatomate.com/v1/renders",
+        "data": "{\"output_format\": \"mp4\", \"render_scale\": 1, \"metadata\": {{12.json}}, \"source\": {\"output_format\": \"mp4\", \"width\": 1080, \"height\": 1920, \"frame_rate\": 30, \"elements\": [{\"type\": \"shape\", \"track\": 1, \"time\": 0, \"x\": \"50%\", \"y\": \"50%\", \"width\": \"100%\", \"height\": \"100%\", \"path\": \"M 0 0 L 100 0 L 100 100 L 0 100 Z\", \"fill_color\": \"#0B0F2A\"}, {{10.text}}, {\"type\": \"composition\", \"track\": 3, \"time\": {{round(parseNumber(5.word_count) / 2.5 / 3; 1)}}, \"duration\": {{round(parseNumber(5.word_count) / 2.5 / 3; 1)}}, \"x\": \"50%\", \"y\": \"50%\", \"width\": \"100%\", \"height\": \"100%\", \"elements\": [{\"type\": \"shape\", \"track\": 1, \"x\": \"50%\", \"y\": \"50%\", \"width\": \"100%\", \"height\": \"100%\", \"path\": \"M 0 0 L 100 0 L 100 100 L 0 100 Z\", \"fill_color\": \"#070B1F\"}, {\"type\": \"shape\", \"track\": 2, \"x\": \"50%\", \"y\": \"48%\", \"width\": \"120 vmin\", \"height\": \"120 vmin\", \"path\": \"M 50 0 C 77.6 0 100 22.4 100 50 C 100 77.6 77.6 100 50 100 C 22.4 100 0 77.6 0 50 C 0 22.4 22.4 0 50 0 Z\", \"fill_color\": \"rgba(0,229,255,0.07)\"}, {\"type\": \"text\", \"track\": 3, \"time\": 0, \"text\": \"{{5.flow_title}}\", \"y\": \"17%\", \"width\": \"86%\", \"x_alignment\": \"50%\", \"font_family\": \"Montserrat\", \"font_weight\": \"800\", \"font_size\": \"7 vmin\", \"fill_color\": \"#FFD400\", \"animations\": [{\"time\": 0, \"duration\": 0.5, \"type\": \"fade\"}]}, {\"type\": \"text\", \"track\": 4, \"time\": {{round(parseNumber(5.word_count) / 2.5 / 3 * 0.08; 1)}}, \"text\": \"{{get(5.flow; 1)}}\", \"x\": \"50%\", \"y\": \"30%\", \"width\": \"80%\", \"height\": \"8%\", \"x_alignment\": \"50%\", \"y_alignment\": \"50%\", \"font_family\": \"Montserrat\", \"font_weight\": \"700\", \"font_size\": \"5.5 vmin\", \"fill_color\": \"#FFFFFF\", \"background_color\": \"rgba(0,229,255,0.22)\", \"background_x_padding\": \"12%\", \"background_y_padding\": \"18%\", \"background_border_radius\": \"40%\", \"animations\": [{\"time\": 0, \"duration\": 0.5, \"type\": \"fade\"}]}, {\"type\": \"shape\", \"track\": 8, \"time\": {{round(parseNumber(5.word_count) / 2.5 / 3 * 0.18; 1)}}, \"x\": \"50%\", \"y\": \"36%\", \"width\": \"1 vmin\", \"height\": \"3.5%\", \"path\": \"M 0 0 L 100 0 L 100 100 L 0 100 Z\", \"fill_color\": \"#00E5FF\", \"animations\": [{\"time\": 0, \"duration\": 0.3, \"type\": \"fade\"}]}, {\"type\": \"text\", \"track\": 5, \"time\": {{round(parseNumber(5.word_count) / 2.5 / 3 * 0.28; 1)}}, \"text\": \"{{get(5.flow; 2)}}\", \"x\": \"50%\", \"y\": \"42%\", \"width\": \"80%\", \"height\": \"8%\", \"x_alignment\": \"50%\", \"y_alignment\": \"50%\", \"font_family\": \"Montserrat\", \"font_weight\": \"700\", \"font_size\": \"5.5 vmin\", \"fill_color\": \"#FFFFFF\", \"background_color\": \"rgba(0,229,255,0.22)\", \"background_x_padding\": \"12%\", \"background_y_padding\": \"18%\", \"background_border_radius\": \"40%\", \"animations\": [{\"time\": 0, \"duration\": 0.5, \"type\": \"fade\"}]}, {\"type\": \"shape\", \"track\": 9, \"time\": {{round(parseNumber(5.word_count) / 2.5 / 3 * 0.38; 1)}}, \"x\": \"50%\", \"y\": \"48%\", \"width\": \"1 vmin\", \"height\": \"3.5%\", \"path\": \"M 0 0 L 100 0 L 100 100 L 0 100 Z\", \"fill_color\": \"#00E5FF\", \"animations\": [{\"time\": 0, \"duration\": 0.3, \"type\": \"fade\"}]}, {\"type\": \"text\", \"track\": 6, \"time\": {{round(parseNumber(5.word_count) / 2.5 / 3 * 0.48; 1)}}, \"text\": \"{{get(5.flow; 3)}}\", \"x\": \"50%\", \"y\": \"54%\", \"width\": \"80%\", \"height\": \"8%\", \"x_alignment\": \"50%\", \"y_alignment\": \"50%\", \"font_family\": \"Montserrat\", \"font_weight\": \"700\", \"font_size\": \"5.5 vmin\", \"fill_color\": \"#FFFFFF\", \"background_color\": \"rgba(0,229,255,0.22)\", \"background_x_padding\": \"12%\", \"background_y_padding\": \"18%\", \"background_border_radius\": \"40%\", \"animations\": [{\"time\": 0, \"duration\": 0.5, \"type\": \"fade\"}]}, {\"type\": \"shape\", \"track\": 10, \"time\": {{round(parseNumber(5.word_count) / 2.5 / 3 * 0.58; 1)}}, \"x\": \"50%\", \"y\": \"60%\", \"width\": \"1 vmin\", \"height\": \"3.5%\", \"path\": \"M 0 0 L 100 0 L 100 100 L 0 100 Z\", \"fill_color\": \"#00E5FF\", \"animations\": [{\"time\": 0, \"duration\": 0.3, \"type\": \"fade\"}]}, {\"type\": \"text\", \"track\": 7, \"time\": {{round(parseNumber(5.word_count) / 2.5 / 3 * 0.68; 1)}}, \"text\": \"{{get(5.flow; 4)}}\", \"x\": \"50%\", \"y\": \"66%\", \"width\": \"80%\", \"height\": \"8%\", \"x_alignment\": \"50%\", \"y_alignment\": \"50%\", \"font_family\": \"Montserrat\", \"font_weight\": \"700\", \"font_size\": \"5.5 vmin\", \"fill_color\": \"#FFFFFF\", \"background_color\": \"rgba(0,229,255,0.22)\", \"background_x_padding\": \"12%\", \"background_y_padding\": \"18%\", \"background_border_radius\": \"40%\", \"animations\": [{\"time\": 0, \"duration\": 0.5, \"type\": \"fade\"}]}]}, {\"type\": \"text\", \"track\": 4, \"time\": 0, \"duration\": {{round(parseNumber(5.word_count) / 2.5 / 3; 1)}}, \"text\": {{7.json}}, \"y\": \"22%\", \"width\": \"86%\", \"height\": \"25%\", \"x_alignment\": \"50%\", \"y_alignment\": \"50%\", \"font_family\": \"Montserrat\", \"font_weight\": \"800\", \"font_size\": \"8 vmin\", \"fill_color\": \"#FFD400\", \"stroke_color\": \"#000000\", \"stroke_width\": \"1.2 vmin\", \"animations\": [{\"time\": 0, \"duration\": 0.6, \"type\": \"fade\"}]}, {\"type\": \"text\", \"track\": 5, \"time\": 0, \"text\": \"NEURIVO\", \"y\": \"93%\", \"font_family\": \"Montserrat\", \"font_weight\": \"700\", \"font_size\": \"3.5 vmin\", \"fill_color\": \"rgba(255,255,255,0.6)\"}, {\"type\": \"audio\", \"id\": \"voice\", \"track\": 7, \"time\": 0, \"source\": {{11.json}}, \"provider\": \"elevenlabs model_id=eleven_multilingual_v2 voice_id={{1.elevenlabs_voice_id}} stability=0.45 similarity_boost=0.75 style=0.35 use_speaker_boost=true\"}, {\"type\": \"text\", \"track\": 8, \"time\": 0, \"transcript_source\": \"voice\", \"transcript_effect\": \"highlight\", \"transcript_maximum_length\": 18, \"y\": \"82%\", \"width\": \"86%\", \"height\": \"18%\", \"x_alignment\": \"50%\", \"y_alignment\": \"50%\", \"font_family\": \"Montserrat\", \"font_weight\": \"800\", \"font_size\": \"7.5 vmin\", \"fill_color\": \"#ffffff\", \"stroke_color\": \"#000000\", \"stroke_width\": \"1.6 vmin\", \"transcript_color\": \"#FFD400\"}]}}",
+        "gzip": true,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{1.creatomate_key}}"
+          }
+        ],
+        "timeout": "300",
+        "useMtls": false,
+        "authPass": "",
+        "authUser": "",
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "serializeUrl": false,
+        "shareCookies": false,
+        "parseResponse": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "followAllRedirects": false,
+        "rejectUnauthorized": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 3300,
+          "y": 0,
+          "name": "Render reel (Creatomate)"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "module": "util:FunctionSleep",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "duration": "90"
+      },
+      "metadata": {
+        "designer": {
+          "x": 3600,
+          "y": 0,
+          "name": "Wait for render"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "ca": "",
+        "qs": [],
+        "url": "https://api.creatomate.com/v1/renders/{{13.data[1].id}}",
+        "gzip": true,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{1.creatomate_key}}"
+          }
+        ],
+        "timeout": "300",
+        "useMtls": false,
+        "authPass": "",
+        "authUser": "",
+        "bodyType": "",
+        "serializeUrl": false,
+        "shareCookies": false,
+        "parseResponse": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "followAllRedirects": false,
+        "rejectUnauthorized": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 3900,
+          "y": 0,
+          "name": "Check render"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "module": "json:TransformToJSON",
+      "version": 1,
+      "parameters": {
+        "space": ""
+      },
+      "mapper": {
+        "object": "*New Neurivo reel ready for review*\nHook: {{5.hook}}\n\nPreview: {{15.data.url}}\n\nCaption:\n{{5.caption}}\n{{join(5.hashtags; \" \")}}\n\n:white_check_mark: Approve and post: {{1.approve_webhook_url}}?render_id={{15.data.id}}\n(Ignore this message to reject.)"
+      },
+      "filter": {
+        "name": "Render succeeded",
+        "conditions": [
+          [
+            {
+              "a": "{{15.data.status}}",
+              "b": "succeeded",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 4200,
+          "y": 0,
+          "name": "Escape Slack text"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "ca": "",
+        "qs": [],
+        "url": "{{1.slack_webhook_url}}",
+        "data": "{\"text\": {{16.json}}, \"unfurl_links\": false, \"unfurl_media\": false}",
+        "gzip": true,
+        "method": "post",
+        "headers": [],
+        "timeout": "300",
+        "useMtls": false,
+        "authPass": "",
+        "authUser": "",
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "serializeUrl": false,
+        "shareCookies": false,
+        "parseResponse": false,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "followAllRedirects": false,
+        "rejectUnauthorized": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 4500,
+          "y": 0,
+          "name": "Send to Slack for approval"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}
